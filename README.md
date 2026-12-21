@@ -58,8 +58,7 @@ More examples: [matrix inversion](examples/matrix_inversion.rhai),
 | `rand` | On | Random values and matrices |
 | `metadata` | Off | Function metadata and Rhai documentation tests |
 
-Disable default features and select only what you need for smaller builds;
-CSV support brings in Polars.
+Disable default features and select only what you need for smaller builds.
 
 ## Reference
 
