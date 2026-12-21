@@ -3,6 +3,7 @@
 ## 0.4.1 — Unreleased
 
 - Update the HTTPS client used by `read_matrix` to minreq 3 and require patched versions of rustls, rustls-webpki, and webpki-roots.
+- Report unsuccessful HTTP status codes from `read_matrix` before attempting to parse the response body as CSV.
 
 ## 0.4.0 — 2026-09-19
 

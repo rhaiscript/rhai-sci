@@ -412,7 +412,7 @@ pub mod matrix_functions {
         use polars::prelude::{CsvReadOptions, DataType, SerReader};
         use rhai::{Array, Dynamic, EvalAltResult, ImmutableString, FLOAT};
 
-        /// Reads a numeric CSV file from the filesystem
+        /// Reads a numeric CSV file from a local path or an HTTP(S) URL.
         /// ```typescript
         /// let x = read_matrix("tests/fixtures/sample_matrix.csv");
         /// assert_eq(x, [[1.0, 2.0], [3.0, 4.0]]);
@@ -436,10 +436,7 @@ pub mod matrix_functions {
 
             let file_path_as_str = file_path.as_str();
 
-            // Determine path is url
-            let path_is_url = url::Url::parse(file_path_as_str);
-
-            match path_is_url {
+            match url::Url::parse(file_path_as_str) {
                 Err(_) => {
                     let x = CsvReadOptions::default()
                         .with_has_header(
@@ -512,29 +509,27 @@ pub mod matrix_functions {
                     Ok(matrix_as_array)
                 }
                 Ok(_) => {
-                    if let Ok(_) = url::Url::parse(file_path_as_str) {
-                        let file_contents =
-                            minreq::get(file_path_as_str).send().map_err(|err| {
-                                EvalAltResult::ErrorSystem(
-                                    format!("Error getting url: {file_path_as_str}"),
-                                    err.into(),
-                                )
-                            })?;
-                        let temp = temp_file::with_contents(file_contents.as_bytes());
-
-                        let temp_file_name: ImmutableString = temp.path().to_str().unwrap().into();
-
-                        read_matrix(temp_file_name)
-                    } else {
-                        EvalAltResult::ErrorRuntime(
+                    let response = minreq::get(file_path_as_str).send().map_err(|err| {
+                        EvalAltResult::ErrorSystem(
+                            format!("Error getting url: {file_path_as_str}"),
+                            err.into(),
+                        )
+                    })?;
+                    if !(200..300).contains(&response.status_code) {
+                        return Err(EvalAltResult::ErrorRuntime(
                             format!(
-                                "The string {file_path_as_str} is not a valid URL or file path",
+                                "HTTP {} while loading {file_path_as_str}",
+                                response.status_code
                             )
                             .into(),
                             rhai::Position::NONE,
                         )
-                        .into()
+                        .into());
                     }
+
+                    let temp = temp_file::with_contents(response.as_bytes());
+                    let temp_file_name: ImmutableString = temp.path().to_str().unwrap().into();
+                    read_matrix(temp_file_name)
                 }
             }
         }
