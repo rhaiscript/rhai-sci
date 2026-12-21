@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — Unreleased
+
+- Update the HTTPS client used by `read_matrix` to minreq 3 and require patched versions of rustls, rustls-webpki, and webpki-roots.
+
 ## 0.4.0 — 2026-09-19
 
 ### Numerical workflows

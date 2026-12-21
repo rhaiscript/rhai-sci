@@ -13,7 +13,7 @@ integration, and regression.
 Add the crate to your `Cargo.toml`:
 
 ```toml
-rhai-sci = "0.4.0"
+rhai-sci = "0.4.1"
 ```
 
 Evaluate a Rhai expression:
