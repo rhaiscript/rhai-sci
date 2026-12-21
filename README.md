@@ -13,7 +13,7 @@ integration, and regression.
 Add the crate to your `Cargo.toml`:
 
 ```toml
-rhai-sci = "0.4.0"
+rhai-sci = "0.4.1"
 ```
 
 Evaluate a Rhai expression:
@@ -58,8 +58,7 @@ More examples: [matrix inversion](examples/matrix_inversion.rhai),
 | `rand` | On | Random values and matrices |
 | `metadata` | Off | Function metadata and Rhai documentation tests |
 
-Disable default features and select only what you need for smaller builds;
-CSV support brings in Polars.
+Disable default features and select only what you need for smaller builds.
 
 ## Reference
 

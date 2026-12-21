@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-21
+
+- Update the HTTPS client used by `read_matrix` to minreq 3 and require patched versions of rustls, rustls-webpki, and webpki-roots.
+- Report unsuccessful HTTP status codes from `read_matrix` before attempting to parse the response body as CSV.
+- Replace Polars and the CSV sniffer with the `csv` crate. A first record with text labels is treated as a header, numeric first records are retained, and rows with blank fields are skipped. Uneven records and nonnumeric data cells return errors.
+
 ## 0.4.0 — 2026-09-19
 
 ### Numerical workflows

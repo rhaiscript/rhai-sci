@@ -409,134 +409,94 @@ pub mod matrix_functions {
 
     #[cfg(feature = "io")]
     pub mod read_write {
-        use polars::prelude::{CsvReadOptions, DataType, SerReader};
         use rhai::{Array, Dynamic, EvalAltResult, ImmutableString, FLOAT};
+        use std::{fs::File, io::Read};
 
-        /// Reads a numeric CSV file from the filesystem
+        fn parse_csv_value(field: &str) -> Option<FLOAT> {
+            field.parse().ok().or_else(|| {
+                if field.eq_ignore_ascii_case("true") {
+                    Some(1.0)
+                } else if field.eq_ignore_ascii_case("false") {
+                    Some(0.0)
+                } else {
+                    None
+                }
+            })
+        }
+
+        fn read_csv_matrix(input: impl Read, source: &str) -> Result<Array, Box<EvalAltResult>> {
+            let mut reader = csv::ReaderBuilder::new()
+                .has_headers(false)
+                .trim(csv::Trim::All)
+                .from_reader(input);
+            let mut matrix = Array::new();
+
+            for (index, record) in reader.records().enumerate() {
+                let record = record.map_err(|err| {
+                    EvalAltResult::ErrorSystem(format!("Cannot read CSV: {source}"), err.into())
+                })?;
+                if record.iter().any(str::is_empty) {
+                    continue;
+                }
+
+                let values = record
+                    .iter()
+                    .enumerate()
+                    .map(|(column, field)| {
+                        parse_csv_value(field)
+                            .map(Dynamic::from_float)
+                            .ok_or(column + 1)
+                    })
+                    .collect::<Result<Array, usize>>();
+                match values {
+                    Ok(row) => matrix.push(Dynamic::from_array(row)),
+                    Err(_) if index == 0 => {} // A first record with text labels is a header.
+                    Err(column) => {
+                        let line = record
+                            .position()
+                            .map_or(index as u64 + 1, csv::Position::line);
+                        return Err(EvalAltResult::ErrorArithmetic(
+                            format!(
+                                "Non-numeric CSV value at line {line}, column {column} in {source}"
+                            ),
+                            rhai::Position::NONE,
+                        )
+                        .into());
+                    }
+                }
+            }
+
+            Ok(matrix)
+        }
+
+        /// Reads a numeric CSV file from a local path or an HTTP(S) URL.
+        /// A first record with text labels is treated as a header. Rows containing empty fields
+        /// are skipped, and boolean cells are read as 1 or 0.
         /// ```typescript
         /// let x = read_matrix("tests/fixtures/sample_matrix.csv");
         /// assert_eq(x, [[1.0, 2.0], [3.0, 4.0]]);
         /// ```
         #[rhai_fn(name = "read_matrix", return_raw)]
         pub fn read_matrix(file_path: ImmutableString) -> Result<Array, Box<EvalAltResult>> {
-            // We will use this function later
-            fn transpose_internal<T>(v: Vec<Vec<T>>) -> Vec<Vec<T>> {
-                assert!(!v.is_empty());
-                let len = v[0].len();
-                let mut iters: Vec<_> = v.into_iter().map(|n| n.into_iter()).collect();
-                (0..len)
-                    .map(|_| {
-                        iters
-                            .iter_mut()
-                            .map(|n| n.next().unwrap())
-                            .collect::<Vec<T>>()
-                    })
-                    .collect()
+            let source = file_path.as_str();
+            if url::Url::parse(source).is_err() {
+                let input = File::open(source).map_err(|err| {
+                    EvalAltResult::ErrorSystem(format!("Cannot open CSV: {source}"), err.into())
+                })?;
+                return read_csv_matrix(input, source);
             }
 
-            let file_path_as_str = file_path.as_str();
-
-            // Determine path is url
-            let path_is_url = url::Url::parse(file_path_as_str);
-
-            match path_is_url {
-                Err(_) => {
-                    let x = CsvReadOptions::default()
-                        .with_has_header(
-                            csv_sniffer::Sniffer::new()
-                                .sniff_path(file_path_as_str)
-                                .map_err(|err| {
-                                    EvalAltResult::ErrorSystem(
-                                        format!("Cannot sniff file: {file_path_as_str}"),
-                                        err.into(),
-                                    )
-                                })?
-                                .dialect
-                                .header
-                                .has_header_row,
-                        )
-                        .try_into_reader_with_file_path(Some(file_path_as_str.into()))
-                        .map_err(|err| {
-                            EvalAltResult::ErrorSystem(
-                                format!("Cannot read file as CSV: {file_path_as_str}"),
-                                err.into(),
-                            )
-                        })?
-                        .finish()
-                        .map_err(|err| {
-                            EvalAltResult::ErrorSystem(
-                                format!("Cannot read file: {file_path_as_str}"),
-                                err.into(),
-                            )
-                        })?
-                        .drop_nulls::<String>(None)
-                        .map_err(|err| {
-                            EvalAltResult::ErrorSystem(
-                                format!("Cannot remove null values from file: {file_path_as_str}"),
-                                err.into(),
-                            )
-                        })?;
-
-                    // Convert into vec of vec
-                    let mut final_output = vec![];
-                    for series in x.get_columns() {
-                        let col: Vec<FLOAT> = series
-                            .cast(&DataType::Float64)
-                            .map_err(|err| {
-                                EvalAltResult::ErrorArithmetic(
-                                    format!("Data cannot be cast to FLOAT: {err}"),
-                                    rhai::Position::NONE,
-                                )
-                            })?
-                            .f64()
-                            .unwrap()
-                            .into_no_null_iter()
-                            .map(|el| el as FLOAT)
-                            .collect();
-                        final_output.push(col);
-                    }
-
-                    final_output = transpose_internal(final_output);
-
-                    let matrix_as_array = final_output
-                        .into_iter()
-                        .map(|x| {
-                            let mut y = vec![];
-                            for el in &x {
-                                y.push(Dynamic::from_float(*el));
-                            }
-                            Dynamic::from_array(y)
-                        })
-                        .collect::<Array>();
-
-                    Ok(matrix_as_array)
-                }
-                Ok(_) => {
-                    if let Ok(_) = url::Url::parse(file_path_as_str) {
-                        let file_contents =
-                            minreq::get(file_path_as_str).send().map_err(|err| {
-                                EvalAltResult::ErrorSystem(
-                                    format!("Error getting url: {file_path_as_str}"),
-                                    err.into(),
-                                )
-                            })?;
-                        let temp = temp_file::with_contents(file_contents.as_bytes());
-
-                        let temp_file_name: ImmutableString = temp.path().to_str().unwrap().into();
-
-                        read_matrix(temp_file_name)
-                    } else {
-                        EvalAltResult::ErrorRuntime(
-                            format!(
-                                "The string {file_path_as_str} is not a valid URL or file path",
-                            )
-                            .into(),
-                            rhai::Position::NONE,
-                        )
-                        .into()
-                    }
-                }
+            let response = minreq::get(source).send().map_err(|err| {
+                EvalAltResult::ErrorSystem(format!("Error getting url: {source}"), err.into())
+            })?;
+            if !(200..300).contains(&response.status_code) {
+                return Err(EvalAltResult::ErrorRuntime(
+                    format!("HTTP {} while loading {source}", response.status_code).into(),
+                    rhai::Position::NONE,
+                )
+                .into());
             }
+            read_csv_matrix(response.as_bytes(), source)
         }
     }
 
