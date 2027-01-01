@@ -92,7 +92,10 @@ fn trace_sums_the_main_diagonal_and_rejects_invalid_matrices() {
     engine.register_global_module(SciPackage::new().as_shared_module());
     assert_eq!(engine.eval::<f64>("trace([[1, 9], [8, 4]])").unwrap(), 5.0);
     assert_eq!(engine.eval::<f64>("trace([[7]])").unwrap(), 7.0);
-    assert_eq!(engine.eval::<f64>("trace([[1, 0.5], [2, 3.5]])").unwrap(), 4.5);
+    assert_eq!(
+        engine.eval::<f64>("trace([[1, 0.5], [2, 3.5]])").unwrap(),
+        4.5
+    );
 
     for script in [
         "trace([])",
