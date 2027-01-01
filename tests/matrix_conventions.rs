@@ -87,6 +87,29 @@ fn matrix_products_and_concatenation_compose_with_constructors() {
 }
 
 #[test]
+fn trace_sums_the_main_diagonal_and_rejects_invalid_matrices() {
+    let mut engine = Engine::new();
+    engine.register_global_module(SciPackage::new().as_shared_module());
+    assert_eq!(engine.eval::<f64>("trace([[1, 9], [8, 4]])").unwrap(), 5.0);
+    assert_eq!(engine.eval::<f64>("trace([[7]])").unwrap(), 7.0);
+    assert_eq!(
+        engine.eval::<f64>("trace([[1, 0.5], [2, 3.5]])").unwrap(),
+        4.5
+    );
+
+    for script in [
+        "trace([])",
+        "trace([[]])",
+        "trace([[1, 2], [3]])",
+        "trace([[1, 2, 3], [4, 5, 6]])",
+        "trace([[1, true], [3, 4]])",
+    ] {
+        assert!(engine.eval::<Dynamic>(script).is_err(), "{script}");
+    }
+    assert_error_contains("trace([[1, 2, 3], [4, 5, 6]])", "square");
+}
+
+#[test]
 fn constructors_reject_invalid_shapes_and_values() {
     assert_error_contains("mat([[1, 2], [3]])", "equal length");
     assert_error_contains("mat([[1, \"x\"]])", "INT or FLOAT");

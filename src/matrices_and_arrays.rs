@@ -55,6 +55,41 @@ pub mod matrix_functions {
         Ok(values)
     }
 
+    /// Compute the trace (sum of the main diagonal) of a nonempty square numeric matrix.
+    /// Accepts integer and floating-point entries and always returns FLOAT.
+    /// ```typescript
+    /// assert_eq(trace([[1, 9], [8, 4]]), 5.0);
+    /// assert_eq(trace([[7]]), 7.0);
+    /// ```
+    #[rhai_fn(name = "trace", return_raw)]
+    pub fn trace(matrix: Array) -> Result<FLOAT, Box<EvalAltResult>> {
+        let (rows, cols) = crate::matrix::matrix_dimensions(&matrix).ok_or_else(|| {
+            EvalAltResult::ErrorArithmetic(
+                "trace expects a nonempty rectangular matrix".into(),
+                Position::NONE,
+            )
+        })?;
+        if rows != cols {
+            return Err(EvalAltResult::ErrorArithmetic(
+                "trace expects a square matrix".into(),
+                Position::NONE,
+            )
+            .into());
+        }
+
+        let mut diagonal_sum: FLOAT = 0.0;
+        for index in 0..rows {
+            let row = matrix[index].clone().into_array().unwrap();
+            let value = numeric_vector_data(&row)?[index].clone();
+            diagonal_sum += if value.is_int() {
+                value.as_int().unwrap() as FLOAT
+            } else {
+                value.as_float().unwrap()
+            };
+        }
+        Ok(diagonal_sum)
+    }
+
     /// Compute a real scalar inner product of equal-length numeric vectors.
     /// Accepts lists, rows, and columns in any combination and returns FLOAT.
     /// Use `mtimes` for matrix multiplication; matrices with multiple rows and columns
