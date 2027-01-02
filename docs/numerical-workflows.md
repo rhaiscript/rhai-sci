@@ -36,6 +36,23 @@ returns FLOAT. It does not implement MATLAB's matrix/axis overloads or complex
 conjugation. `mtimes` requires matching inner dimensions and returns a matrix,
 including a 1 by 1 matrix for a row times a column.
 
+Use `trace` for the sum of the main diagonal of a square matrix. It always returns
+FLOAT and ignores the off-diagonal entries. A matrix that is not square is an error,
+which a script can handle with `try`/`catch`:
+
+```typescript
+let A = mat([[1, 9], [8, 4]]);
+let diagonal_sum = trace(A);   // 5.0
+
+let B = mat([[1, 2, 3], [4, 5, 6]]);
+let message = "";
+try {
+    trace(B);
+} catch (err) {
+    message = err.message;     // "trace expects a square matrix"
+}
+```
+
 Statistics, moving/cumulative operations, differences, interpolation, and trapezoidal
 integration accept numeric lists, rows, and columns. Mixed INT/FLOAT values are
 supported. Scalar statistics return scalars; sequence operations return flat lists,
